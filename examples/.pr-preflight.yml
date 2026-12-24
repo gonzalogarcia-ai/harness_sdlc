@@ -1,0 +1,31 @@
+version: 1
+
+size:
+  max_changed_lines: 400
+  max_changed_files: 20
+  ignore:
+    - "**/package-lock.json"
+    - "**/*.snap"
+    - "vendor/**"
+
+areas:
+  backend: ["src/**", "app/**"]
+  frontend: ["web/**", "frontend/**"]
+  infra: ["terraform/**", "infra/**"]
+  docs: ["docs/**", "*.md"]
+
+rules:
+  PF102: off
+  PF201: warning
+  PF301: risk
+
+docs:
+  paths: ["docs/**", "README.md"]
+  require_for: ["backend", "infra"]
+
+llm:
+  enabled: false
+  max_diff_chars: 60000
+
+labels:
+  enabled: true
