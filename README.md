@@ -87,9 +87,12 @@ Permissions stay minimal: `contents: read` and `pull-requests: write`. The
 action uses the `pull_request` event, never `pull_request_target` with a fork
 checkout.
 
-> The action needs a published release of this repository. Tagging `v0.1.0`
-> triggers [`.github/workflows/release.yml`](.github/workflows/release.yml),
-> which builds the Linux binary and publishes it with its SHA-256 checksum.
+> The action needs a published release of this repository. The CI and
+> release workflow definitions live in
+> [`docs/github-workflows/`](docs/github-workflows/README.md) until the owner
+> moves them to `.github/workflows/` (the integration that published this
+> repo cannot write workflow files). Tagging `v0.1.0` then publishes the
+> Linux binary with its SHA-256 checksum.
 
 ## LLM context pack
 
@@ -137,8 +140,8 @@ Design, backlog and adoption plan:
 Implemented: CLI (`analyze`, `config check`, `eval`), diff analysis with
 rename/binary/space handling, configuration, all PF rules, Markdown and
 versioned JSON reports, GitHub summary comment and labels, LLM context pack
-with mock and HTTP clients, evaluation harness, composite Action, CI and
-release workflows.
+with mock and HTTP clients, evaluation harness, composite Action, and CI/release workflow
+definitions ready to activate.
 
 Not yet done, by design or because it needs real-world input: the annotated
 dataset of real PRs, a shadow pilot on work PRs, reviewer routing and stale
