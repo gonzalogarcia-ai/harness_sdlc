@@ -1,0 +1,99 @@
+name: PR Preflight
+description: Prepare a pull request for human review with deterministic checks and an optional LLM context pack
+author: gonzalogarcia-ai
+
+inputs:
+  github-token:
+    description: Token with contents read and pull-requests write permissions
+    required: true
+  llm-api-key:
+    description: Optional API key for an OpenAI-compatible LLM endpoint
+    required: false
+    default: ""
+  llm-model:
+    description: Optional LLM model name
+    required: false
+    default: ""
+  llm-base-url:
+    description: Optional OpenAI-compatible base URL
+    required: false
+    default: ""
+  version:
+    description: Release version to download, without the leading v
+    required: false
+    default: "0.1.0"
+  config:
+    description: Optional path to .pr-preflight.yml
+    required: false
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Download pr-preflight
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        asset="pr-preflight-x86_64-unknown-linux-gnu.tar.gz"
+        base="https://github.com/gonzalogarcia-ai/harness_sdlc/releases/download/v${VERSION}"
+        curl -fsSL -o "${RUNNER_TEMP}/${asset}" "${base}/${asset}"
+        curl -fsSL -o "${RUNNER_TEMP}/${asset}.sha256" "${base}/${asset}.sha256"
+        cd "${RUNNER_TEMP}"
+        sha256sum --check "${asset}.sha256"
+        tar -xzf "${asset}"
+        chmod +x pr-preflight
+
+    - name: Run PR Preflight
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+        PREFLIGHT_LLM_API_KEY: ${{ inputs.llm-api-key }}
+        PREFLIGHT_LLM_MODEL: ${{ inputs.llm-model }}
+        PREFLIGHT_LLM_BASE_URL: ${{ inputs.llm-base-url }}
+        CONFIG_PATH: ${{ inputs.config }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+        PR_TITLE: ${{ github.event.pull_request.title }}
+        PR_BODY: ${{ github.event.pull_request.body }}
+        PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+        BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      run: |
+        set -euo pipefail
+        args=(
+          analyze
+          --repo .
+          --base "${BASE_SHA}"
+          --head "${HEAD_SHA}"
+          --format markdown
+          --output "${RUNNER_TEMP}/pr-preflight-report.md"
+          --json-output "${RUNNER_TEMP}/pr-preflight-report.json"
+          --pr-number "${PR_NUMBER}"
+          --pr-title "${PR_TITLE}"
+          --pr-body "${PR_BODY}"
+          --pr-author "${PR_AUTHOR}"
+          --github-owner "${GITHUB_REPOSITORY_OWNER}"
+          --github-repo "${GITHUB_REPOSITORY#*/}"
+          --post-comment
+          --apply-labels
+        )
+        if [ -n "${CONFIG_PATH}" ]; then
+          args+=(--config "${CONFIG_PATH}")
+        fi
+        if [ -n "${PREFLIGHT_LLM_API_KEY}" ]; then
+          args+=(--llm)
+        else
+          args+=(--no-llm)
+        fi
+        "${RUNNER_TEMP}/pr-preflight" "${args[@]}"
+        cat "${RUNNER_TEMP}/pr-preflight-report.md" >> "${GITHUB_STEP_SUMMARY}"
+
+    - name: Upload report
+      uses: actions/upload-artifact@v4
+      with:
+        name: pr-preflight-report
+        path: |
+          ${{ runner.temp }}/pr-preflight-report.md
+          ${{ runner.temp }}/pr-preflight-report.json
+        if-no-files-found: ignore

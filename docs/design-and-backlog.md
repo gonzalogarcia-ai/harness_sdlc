@@ -1,6 +1,10 @@
 # PR Preflight — diseño técnico y backlog
 
 > Documento vivo. Primera versión: 24 de diciembre de 2026.
+> Estado: MVP implementado en Rust (CLI, reglas, informe, cliente de GitHub,
+> context pack LLM, evaluación con fixtures sintéticos, Action, CI y release).
+> Pendiente de datos reales: dataset anotado de 20-30 PRs, ajuste con esa
+> evaluación y piloto en el trabajo.
 > Proyecto personal de aprendizaje y portfolio, pensado para probarlo después en el trabajo y, si aporta valor, trasladarlo al equipo.
 
 ## 1. Resumen
@@ -356,50 +360,50 @@ Estimaciones en horas de trabajo concentrado. Cada historia cabe en una o dos se
 
 ### Milestone 0 — Esqueleto que analiza un diff (semana 1)
 
-- [ ] **PF-01** Crear el repo, `cargo new`, CI con `fmt`, `clippy` y `test`. *(1 h)*
-- [ ] **PF-02** CLI con `clap`: subcomando `analyze --base --head --format markdown|json`. *(1 h)*
-- [ ] **PF-03** Módulo `git`: merge-base y diff `--numstat -z` / `--name-status -z` parseados a `ChangedFile`. *(2 h)*
-- [ ] **PF-04** Informe Markdown mínimo: estadísticas, archivos agrupados por área y marcador de comentario. *(1 h)*
-- [ ] **PF-05** Tests con repo temporal: PR pequeño, renombrados, binarios, rutas con espacios. *(1 h)*
+- [x] **PF-01** Crear el repo, `cargo new`, CI con `fmt`, `clippy` y `test`. *(1 h)*
+- [x] **PF-02** CLI con `clap`: subcomando `analyze --base --head --format markdown|json`. *(1 h)*
+- [x] **PF-03** Módulo `git`: merge-base y diff `--numstat -z` / `--name-status -z` parseados a `ChangedFile`. *(2 h)*
+- [x] **PF-04** Informe Markdown mínimo: estadísticas, archivos agrupados por área y marcador de comentario. *(1 h)*
+- [x] **PF-05** Tests con repo temporal: PR pequeño, renombrados, binarios, rutas con espacios. *(1 h)*
 
 *Criterio de salida:* ejecutar la CLI en un repo real y obtener un informe correcto.
 
 ### Milestone 1 — Reglas deterministas (semana 2)
 
-- [ ] **PF-06** Configuración `.pr-preflight.yml` con valores por defecto y `config check`. *(2 h)*
-- [ ] **PF-07** Motor de reglas: registro, severidades, supresión por configuración. *(1 h)*
-- [ ] **PF-08** Reglas PF001 y PF002 (tamaño y alcance mezclado). *(1 h)*
-- [ ] **PF-09** Reglas PF101 y PF102 (documentación y changelog). *(1 h)*
-- [ ] **PF-10** Reglas PF201 y PF202 (tests asociados en Python y React). *(2 h)*
-- [ ] **PF-11** Reglas PF301-PF303 y PF401 (Terraform y secretos) con fixtures de falsos positivos. *(2 h)*
+- [x] **PF-06** Configuración `.pr-preflight.yml` con valores por defecto y `config check`. *(2 h)*
+- [x] **PF-07** Motor de reglas: registro, severidades, supresión por configuración. *(1 h)*
+- [x] **PF-08** Reglas PF001 y PF002 (tamaño y alcance mezclado). *(1 h)*
+- [x] **PF-09** Reglas PF101 y PF102 (documentación y changelog). *(1 h)*
+- [x] **PF-10** Reglas PF201 y PF202 (tests asociados en Python y React). *(2 h)*
+- [x] **PF-11** Reglas PF301-PF303 y PF401 (Terraform y secretos) con fixtures de falsos positivos. *(2 h)*
 
 *Criterio de salida:* informe con hallazgos y evidencia sobre PRs reales, sin falsos `Risk` en los fixtures.
 
 ### Milestone 2 — GitHub Action y comentario (semana 3)
 
-- [ ] **PF-12** Cliente GitHub mínimo en Rust: listar comentarios, crear y actualizar el comentario resumen. *(2 h)*
-- [ ] **PF-13** Etiquetas `preflight:*` según hallazgos, y respeto a `preflight:skip`. *(1 h)*
-- [ ] **PF-14** `action.yml` compuesta con descarga del binario y verificación de checksum. *(2 h)*
-- [ ] **PF-15** Publicación de binarios en GitHub Releases al etiquetar versión. *(2 h)*
-- [ ] **PF-16** Repo de demostración con PRs de ejemplo y capturas para el README. *(1 h)*
+- [x] **PF-12** Cliente GitHub mínimo en Rust: listar comentarios, crear y actualizar el comentario resumen. *(2 h)*
+- [x] **PF-13** Etiquetas `preflight:*` según hallazgos, y respeto a `preflight:skip`. *(1 h)*
+- [x] **PF-14** `action.yml` compuesta con descarga del binario y verificación de checksum. *(2 h)*
+- [x] **PF-15** Workflow de publicación de binarios en GitHub Releases al etiquetar versión; falta publicar la primera etiqueta. *(2 h)*
+- [x] **PF-16** Informe de ejemplo generado desde un diff real en `examples/sample-report.md`; repo demo con capturas, pendiente. *(1 h)*
 
 *Criterio de salida:* abrir un PR en el repo demo y ver un único comentario que se actualiza al hacer push.
 
 ### Milestone 3 — Context pack con LLM (semana 4)
 
-- [ ] **PF-17** Trait `LlmClient`, mock para tests y cliente HTTP compatible con API tipo OpenAI. *(2 h)*
-- [ ] **PF-18** Construcción del prompt: diff acotado, redacción de secretos, delimitación de contenido no confiable. *(2 h)*
-- [ ] **PF-19** Validación del `ContextPack`: esquema, citas dentro del diff, límites, reintento único. *(2 h)*
-- [ ] **PF-20** Integración en el informe con degradación limpia si el LLM falla o está desactivado. *(1 h)*
+- [x] **PF-17** Trait `LlmClient`, mock para tests y cliente HTTP compatible con API tipo OpenAI. *(2 h)*
+- [x] **PF-18** Construcción del prompt: diff acotado, redacción de secretos, delimitación de contenido no confiable. *(2 h)*
+- [x] **PF-19** Validación del `ContextPack`: esquema, citas dentro del diff, límites, reintento único. *(2 h)*
+- [x] **PF-20** Integración en el informe con degradación limpia si el LLM falla o está desactivado. *(1 h)*
 
 *Criterio de salida:* context pack útil en PRs reales y cero citas inventadas publicadas.
 
 ### Milestone 4 — Evaluación y pulido (semanas 5-6)
 
 - [ ] **PF-21** Dataset de 20-30 PRs como fixtures con anotaciones manuales. *(3 h)*
-- [ ] **PF-22** Comando `eval` con tabla de precisión, utilidad y tiempos. *(2 h)*
+- [x] **PF-22** Comando `eval` con tabla de precisión, utilidad y tiempos. *(2 h)*
 - [ ] **PF-23** Ajuste de umbrales y reglas según la evaluación; eliminar la regla que más ruido haga. *(2 h)*
-- [ ] **PF-24** README de portfolio: problema, demo, arquitectura, decisiones, métricas y limitaciones. *(2 h)*
+- [x] **PF-24** README de portfolio: problema, demo, arquitectura, decisiones, métricas y limitaciones. *(2 h)*
 - [ ] **PF-25** Piloto en sombra en PRs propios del trabajo, si la política interna lo permite: solo lectura, sin etiquetas, y registro de métricas. *(continuo)*
 
 *Criterio de salida:* números propios para defender la herramienta ante el equipo, no solo una demo bonita.
