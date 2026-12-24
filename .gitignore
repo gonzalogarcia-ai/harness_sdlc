@@ -1,0 +1,12 @@
+# Rust
+/target/
+**/*.rs.bk
+
+# Local configuration and secrets
+.env
+.env.*
+
+# Editors and operating systems
+.idea/
+.vscode/
+.DS_Store
