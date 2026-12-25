@@ -87,12 +87,10 @@ Permissions stay minimal: `contents: read` and `pull-requests: write`. The
 action uses the `pull_request` event, never `pull_request_target` with a fork
 checkout.
 
-> The action needs a published release of this repository. The CI and
-> release workflow definitions live in
-> [`docs/github-workflows/`](docs/github-workflows/README.md) until the owner
-> moves them to `.github/workflows/` (the integration that published this
-> repo cannot write workflow files). Tagging `v0.1.0` then publishes the
-> Linux binary with its SHA-256 checksum.
+> The action needs a published release of this repository. CI is configured
+> in [`.github/workflows/ci.yml`](.github/workflows/ci.yml), and tagging
+> `v0.1.0` publishes the Linux binary with its SHA-256 checksum through
+> [`.github/workflows/release.yml`](.github/workflows/release.yml).
 
 ## LLM context pack
 

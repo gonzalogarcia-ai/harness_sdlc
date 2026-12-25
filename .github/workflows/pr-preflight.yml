@@ -1,0 +1,27 @@
+# Copy this file to .github/workflows/pr-preflight.yml in the repository
+# you want to analyse. It requires a published harness_sdlc release.
+name: PR Preflight
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gonzalogarcia-ai/harness_sdlc@v0.1.0
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          # Optional LLM context pack. Without a key, the deterministic
+          # report is published on its own. Fork PRs have no secrets and
+          # degrade the same way.
+          llm-api-key: ${{ secrets.PREFLIGHT_LLM_API_KEY }}
+          llm-model: ${{ vars.PREFLIGHT_LLM_MODEL }}
