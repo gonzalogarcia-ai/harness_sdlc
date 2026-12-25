@@ -2,8 +2,10 @@ use crate::config::Config;
 use crate::eval;
 use crate::git;
 use crate::github::GitHubClient;
-use crate::llm::{generate_context_pack, http::HttpLlmClient};
-use crate::model::{AnalysisInput, DiffStats, PrMetadata, Report};
+use crate::llm::{generate_context_pack, http::HttpLlmClient, recorded::RecordedLlmClient};
+use crate::model::{
+    AnalysisInput, DiffStats, LlmProviderKind, Mode, PrMetadata, Report, RunMetadata,
+};
 use crate::report;
 use crate::reviewers;
 use crate::rules;
@@ -54,6 +56,54 @@ pub enum Format {
     Json,
 }
 
+#[derive(Debug, Clone, Copy, ValueEnum)]
+pub enum ModeArg {
+    Comment,
+    Shadow,
+}
+
+impl From<ModeArg> for Mode {
+    fn from(arg: ModeArg) -> Self {
+        match arg {
+            ModeArg::Comment => Mode::Comment,
+            ModeArg::Shadow => Mode::Shadow,
+        }
+    }
+}
+
+/// The CLI flag wins over configuration, in both directions.
+pub fn resolve_mode(config_mode: Mode, flag: Option<ModeArg>) -> Mode {
+    flag.map(Mode::from).unwrap_or(config_mode)
+}
+
+/// A GitHub write a run may perform. Shadow mode plans none of them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GitHubWrite {
+    SummaryComment,
+    Labels,
+}
+
+/// The single source of truth for GitHub writes: `analyze` executes exactly
+/// this list, so shadow mode performing zero writes is testable offline.
+pub fn planned_github_writes(
+    mode: Mode,
+    post_comment: bool,
+    apply_labels: bool,
+    labels_enabled: bool,
+) -> Vec<GitHubWrite> {
+    if mode == Mode::Shadow {
+        return Vec::new();
+    }
+    let mut writes = Vec::new();
+    if post_comment {
+        writes.push(GitHubWrite::SummaryComment);
+    }
+    if apply_labels && labels_enabled {
+        writes.push(GitHubWrite::Labels);
+    }
+    writes
+}
+
 #[derive(Debug, Args)]
 pub struct AnalyzeArgs {
     /// Repository root.
@@ -102,6 +152,14 @@ pub struct AnalyzeArgs {
     /// Apply preflight:* labels derived from the findings.
     #[arg(long)]
     pub apply_labels: bool,
+    /// comment writes the summary comment and labels; shadow only reports.
+    /// Overrides the mode setting in configuration.
+    #[arg(long, value_enum)]
+    pub mode: Option<ModeArg>,
+    /// Replay the LLM context pack from a recorded response file instead of
+    /// calling a provider (no API key or network needed). Implies --llm.
+    #[arg(long, conflicts_with = "no_llm")]
+    pub llm_recorded: Option<PathBuf>,
 }
 
 #[derive(Debug, Args)]
@@ -194,8 +252,43 @@ fn analyze(args: &AnalyzeArgs) -> Result<()> {
     if args.no_llm {
         config.llm.enabled = false;
     }
+    let mode = resolve_mode(config.mode, args.mode);
+    let recorded = args.llm_recorded.clone().or_else(|| {
+        std::env::var("PREFLIGHT_LLM_RECORDED_FILE")
+            .ok()
+            .filter(|value| !value.is_empty())
+            .map(PathBuf::from)
+    });
+    if recorded.is_some() {
+        config.llm.enabled = true;
+    }
+    let llm_provider = if !config.llm.enabled {
+        LlmProviderKind::None
+    } else if recorded.is_some() {
+        LlmProviderKind::Recorded
+    } else {
+        LlmProviderKind::Http
+    };
 
-    let github = github_client(args)?;
+    // Shadow mode never builds a GitHub client: no writes, no reads, and no
+    // token or coordinates required. The report is produced in full.
+    let writes = planned_github_writes(
+        mode,
+        args.post_comment,
+        args.apply_labels,
+        config.labels.enabled,
+    );
+    if mode == Mode::Shadow {
+        eprintln!(
+            "pr-preflight: shadow mode: report only, GitHub writes skipped \
+             (no summary comment, no labels)"
+        );
+    }
+    let github = if writes.is_empty() {
+        None
+    } else {
+        github_client(args)?
+    };
     if let (Some(client), Some(pr_number)) = (&github, args.pr_number) {
         let labels = client.pr_labels(pr_number)?;
         if labels.iter().any(|label| label == "preflight:skip") {
@@ -243,7 +336,7 @@ fn analyze(args: &AnalyzeArgs) -> Result<()> {
     };
 
     let (context_pack, llm_status) = if config.llm.enabled {
-        match llm_context_pack(&input, &findings, &config) {
+        match llm_context_pack(&input, &findings, &config, recorded.as_deref()) {
             Ok(pack) => (Some(pack), "context pack generated".to_string()),
             Err(err) => (
                 None,
@@ -268,6 +361,7 @@ fn analyze(args: &AnalyzeArgs) -> Result<()> {
         suggested_reviewers,
         context_pack,
         llm_status,
+        run: RunMetadata { mode, llm_provider },
         warnings,
     };
 
@@ -287,11 +381,15 @@ fn analyze(args: &AnalyzeArgs) -> Result<()> {
     }
 
     if let (Some(client), Some(pr_number)) = (&github, args.pr_number) {
-        if args.post_comment {
-            client.upsert_summary_comment(pr_number, &markdown)?;
-        }
-        if args.apply_labels && config.labels.enabled {
-            client.add_labels(pr_number, &report::labels_for(&report))?;
+        for write in &writes {
+            match write {
+                GitHubWrite::SummaryComment => {
+                    client.upsert_summary_comment(pr_number, &markdown)?;
+                }
+                GitHubWrite::Labels => {
+                    client.add_labels(pr_number, &report::labels_for(&report))?;
+                }
+            }
         }
     }
     Ok(())
@@ -301,7 +399,13 @@ fn llm_context_pack(
     input: &AnalysisInput,
     findings: &[crate::model::Finding],
     config: &Config,
+    recorded: Option<&std::path::Path>,
 ) -> Result<crate::model::ContextPack> {
+    if let Some(path) = recorded {
+        let client = RecordedLlmClient::from_file(path)?;
+        let (pack, _validation) = generate_context_pack(&client, input, findings, config)?;
+        return Ok(pack);
+    }
     let api_key = std::env::var("PREFLIGHT_LLM_API_KEY")
         .map_err(|_| anyhow!("PREFLIGHT_LLM_API_KEY is not set"))?;
     let model = config

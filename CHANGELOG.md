@@ -5,7 +5,22 @@ for newcomers; this file is where the history lives. Iterations are
 developed spec-first with Spec Kit (see `docs/spec-kit.md`), so each entry
 links its specification.
 
-## Unreleased
+## 2026-12-25
+
+### Iteration 03 — Shadow mode and recorded LLM responses
+
+Spec: [`specs/003-shadow-mode/`](specs/003-shadow-mode/spec.md)
+
+- Shadow mode (`mode: shadow` in config, `--mode` flag, Action input):
+  full analysis and report with zero GitHub writes and zero GitHub reads —
+  the GitHub client is not even built, so no token is needed. Ready for a
+  shadow pilot on real PRs; guide in `docs/shadow-mode.md`.
+- Recorded LLM provider (`--llm-recorded <path>`): replays responses from a
+  local file through the production citation-validation, retry and
+  degradation path, so the context pack is testable end to end without a
+  provider or network.
+- Run metadata in the JSON report (`run.mode`, `run.llm_provider`),
+  additive and backwards compatible.
 
 ### Iteration 02 — Evaluation tooling
 
@@ -23,8 +38,6 @@ Spec: [`specs/002-eval-tooling/`](specs/002-eval-tooling/spec.md)
   per-rule metrics before tuning thresholds).
 - README refreshed as a newcomer orientation document, and this changelog
   started.
-
-## 2026-12-25
 
 ### Iteration 01 — Suggested reviewers from CODEOWNERS
 

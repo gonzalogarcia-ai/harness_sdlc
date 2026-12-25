@@ -1,5 +1,6 @@
 pub mod http;
 pub mod mock;
+pub mod recorded;
 
 use crate::config::Config;
 use crate::model::{AnalysisInput, ContextPack, Finding};

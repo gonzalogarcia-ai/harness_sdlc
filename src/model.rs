@@ -246,6 +246,8 @@ pub struct Report {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub context_pack: Option<ContextPack>,
     pub llm_status: String,
+    #[serde(default)]
+    pub run: RunMetadata,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub warnings: Vec<String>,
 }
@@ -255,4 +257,69 @@ pub struct AnalysisInput {
     pub pr: PrMetadata,
     pub files: Vec<ChangedFile>,
     pub patches: BTreeMap<String, String>,
+}
+
+/// Whether a run may write to GitHub. `Shadow` produces the full report but
+/// performs no GitHub writes (no summary comment, no labels); it exists for
+/// measuring precision on real PRs before anyone sees a comment.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum Mode {
+    #[default]
+    Comment,
+    Shadow,
+}
+
+impl Mode {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Comment => "comment",
+            Self::Shadow => "shadow",
+        }
+    }
+}
+
+impl fmt::Display for Mode {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+/// Which LLM provider produced (or would have produced) the context pack.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum LlmProviderKind {
+    #[default]
+    None,
+    Mock,
+    Recorded,
+    Http,
+}
+
+impl LlmProviderKind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::None => "none",
+            Self::Mock => "mock",
+            Self::Recorded => "recorded",
+            Self::Http => "http",
+        }
+    }
+}
+
+impl fmt::Display for LlmProviderKind {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+/// How a report was produced, so pilot data can be sliced by mode/provider.
+/// Additive in schema version 1: reports written before it existed
+/// deserialize with the historical defaults (`comment` / `none`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub struct RunMetadata {
+    #[serde(default)]
+    pub mode: Mode,
+    #[serde(default)]
+    pub llm_provider: LlmProviderKind,
 }

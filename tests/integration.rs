@@ -167,6 +167,7 @@ fn markdown_report_has_marker_and_checks() {
         suggested_reviewers: Vec::new(),
         context_pack: None,
         llm_status: "disabled".into(),
+        run: Default::default(),
         warnings: Vec::new(),
     };
     let markdown = report::to_markdown(&report);
@@ -321,6 +322,7 @@ fn suggested_reviewers_flow_from_codeowners_to_report() {
         suggested_reviewers: suggestions,
         context_pack: None,
         llm_status: "disabled".into(),
+        run: Default::default(),
         warnings: Vec::new(),
     };
     let markdown = report::to_markdown(&report);
@@ -352,4 +354,206 @@ fn reviewers_config_is_validated() {
     assert!(config.validate().is_err());
     config.reviewers.exclude = vec!["@org/team".to_string(), "bare-user".to_string()];
     assert!(config.validate().is_ok());
+}
+
+// --- Iteration 003: shadow mode and recorded LLM responses ---
+
+#[test]
+fn shadow_mode_plans_zero_github_writes() {
+    use pr_preflight::cli::{planned_github_writes, GitHubWrite};
+    use pr_preflight::model::Mode;
+    assert!(planned_github_writes(Mode::Shadow, true, true, true).is_empty());
+    assert_eq!(
+        planned_github_writes(Mode::Comment, true, true, true),
+        vec![GitHubWrite::SummaryComment, GitHubWrite::Labels]
+    );
+    // Comment mode without write flags, or with labels disabled, is unchanged.
+    assert!(planned_github_writes(Mode::Comment, false, false, true).is_empty());
+    assert_eq!(
+        planned_github_writes(Mode::Comment, true, true, false),
+        vec![GitHubWrite::SummaryComment]
+    );
+}
+
+#[test]
+fn mode_flag_overrides_config_in_both_directions() {
+    use pr_preflight::cli::{resolve_mode, ModeArg};
+    use pr_preflight::model::Mode;
+    assert_eq!(
+        resolve_mode(Mode::Comment, Some(ModeArg::Shadow)),
+        Mode::Shadow
+    );
+    assert_eq!(
+        resolve_mode(Mode::Shadow, Some(ModeArg::Comment)),
+        Mode::Comment
+    );
+    assert_eq!(resolve_mode(Mode::Shadow, None), Mode::Shadow);
+    assert_eq!(resolve_mode(Mode::default(), None), Mode::Comment);
+}
+
+#[test]
+fn mode_parses_from_configuration() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let path = dir.path().join(".pr-preflight.yml");
+    std::fs::write(&path, "version: 1\nmode: shadow\n").unwrap();
+    let config = Config::load_strict(&path).expect("shadow config");
+    assert_eq!(config.mode, pr_preflight::model::Mode::Shadow);
+    std::fs::write(&path, "version: 1\nmode: loud\n").unwrap();
+    assert!(Config::load_strict(&path).is_err(), "unknown mode rejected");
+}
+
+fn shadow_test_repo() -> tempfile::TempDir {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let root = dir.path();
+    git(root, &["init", "-q", "-b", "main"]);
+    git(root, &["config", "user.email", "test@example.com"]);
+    git(root, &["config", "user.name", "Test"]);
+    std::fs::create_dir_all(root.join("src")).unwrap();
+    std::fs::write(root.join("src/app.py"), "value = 1\n").unwrap();
+    git(root, &["add", "."]);
+    git(root, &["commit", "-qm", "initial"]);
+    git(root, &["checkout", "-qb", "feature"]);
+    std::fs::write(root.join("src/app.py"), "value = 2\n").unwrap();
+    git(root, &["add", "."]);
+    git(root, &["commit", "-qm", "change"]);
+    dir
+}
+
+fn run_analyze(root: &Path, extra: &[&str]) -> std::process::Output {
+    Command::new(env!("CARGO_BIN_EXE_pr-preflight"))
+        .args(["analyze", "--repo"])
+        .arg(root)
+        .args(["--base", "main", "--head", "feature", "--format", "json"])
+        .args(extra)
+        .env_remove("GITHUB_TOKEN")
+        .env_remove("PREFLIGHT_LLM_RECORDED_FILE")
+        .output()
+        .expect("binary runs")
+}
+
+#[test]
+fn shadow_mode_runs_without_github_credentials_and_writes_nothing() {
+    let dir = shadow_test_repo();
+    // Write flags present, but no token/owner/repo: shadow must not need
+    // them, because no GitHub client is ever built.
+    let output = run_analyze(
+        dir.path(),
+        &[
+            "--mode",
+            "shadow",
+            "--post-comment",
+            "--apply-labels",
+            "--pr-number",
+            "7",
+        ],
+    );
+    assert!(
+        output.status.success(),
+        "shadow run failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("shadow mode"), "{stderr}");
+    let json: serde_json::Value =
+        serde_json::from_slice(&output.stdout).expect("JSON report on stdout");
+    assert_eq!(json["run"]["mode"], "shadow");
+    assert_eq!(json["run"]["llm_provider"], "none");
+    assert!(json["findings"].is_array(), "full report still produced");
+}
+
+#[test]
+fn config_shadow_and_flag_comment_override_end_to_end() {
+    let dir = shadow_test_repo();
+    std::fs::write(
+        dir.path().join(".pr-preflight.yml"),
+        "version: 1\nmode: shadow\n",
+    )
+    .unwrap();
+    let shadow = run_analyze(dir.path(), &["--post-comment", "--pr-number", "7"]);
+    assert!(
+        shadow.status.success(),
+        "config shadow needs no credentials"
+    );
+    // The flag wins the other way too: comment mode demands GitHub
+    // coordinates, proving writes were planned again.
+    let comment = run_analyze(
+        dir.path(),
+        &["--mode", "comment", "--post-comment", "--pr-number", "7"],
+    );
+    assert!(
+        !comment.status.success(),
+        "comment mode requires owner/repo/token"
+    );
+}
+
+#[test]
+fn recorded_fixture_replays_through_validation() {
+    use pr_preflight::llm::recorded::RecordedLlmClient;
+    let analysis = input(
+        vec![
+            file("src/cli.rs", 10, 2),
+            file("src/config.rs", 5, 1),
+            file("src/github.rs", 3, 0),
+        ],
+        BTreeMap::new(),
+    );
+    let client = RecordedLlmClient::from_file(Path::new("fixtures/llm/recorded-context-pack.json"))
+        .expect("fixture loads");
+    let (pack, validation) =
+        generate_context_pack(&client, &analysis, &[], &Config::default()).expect("pack");
+    assert_eq!(validation.invalid_citations, 0);
+    assert!(pack.intent.contains("shadow mode"), "{}", pack.intent);
+    assert_eq!(client.calls.borrow().len(), 1);
+}
+
+#[test]
+fn recorded_invalid_citations_are_dropped_and_counted() {
+    use pr_preflight::llm::recorded::RecordedLlmClient;
+    let analysis = input(vec![file("src/cli.rs", 10, 2)], BTreeMap::new());
+    let client = RecordedLlmClient::from_text(
+        r#"{"intent":"x","change_groups":[{"title":"t","files":["src/cli.rs","src/invented.rs"],"summary":"s"}],"reading_order":["src/invented.rs"],"risks":[],"open_questions":[],"docs_impact":[],"confidence":"low"}"#,
+    )
+    .expect("recorded text");
+    let (pack, validation) =
+        generate_context_pack(&client, &analysis, &[], &Config::default()).expect("pack");
+    assert_eq!(validation.invalid_citations, 2);
+    assert_eq!(pack.change_groups[0].files, vec!["src/cli.rs".to_string()]);
+    assert!(pack.reading_order.is_empty());
+}
+
+#[test]
+fn recorded_invalid_json_retries_once_then_degrades() {
+    use pr_preflight::llm::recorded::RecordedLlmClient;
+    let analysis = input(vec![file("src/cli.rs", 10, 2)], BTreeMap::new());
+    // A single invalid reply repeats on the retry, so generation fails and
+    // the caller degrades to the deterministic report, as with HTTP.
+    let client = RecordedLlmClient::from_text("not json").expect("recorded text");
+    assert!(generate_context_pack(&client, &analysis, &[], &Config::default()).is_err());
+    assert_eq!(client.calls.borrow().len(), 2);
+    // An array of replies rehearses reject-then-accept.
+    let client = RecordedLlmClient::from_text(
+        r#"["not json", {"intent":"Recovered","change_groups":[],"reading_order":["src/cli.rs"],"risks":[],"open_questions":[],"docs_impact":[],"confidence":"low"}]"#,
+    )
+    .expect("recorded array");
+    let (pack, _) =
+        generate_context_pack(&client, &analysis, &[], &Config::default()).expect("retry pack");
+    assert_eq!(pack.intent, "Recovered");
+    assert_eq!(client.calls.borrow().len(), 2);
+}
+
+#[test]
+fn report_run_metadata_is_additive_and_backwards_compatible() {
+    // A report written before iteration 003 has no `run` field.
+    let old = r#"{"schema_version":1,"generated_at_unix":0,"diff_fingerprint":"abc",
+        "pr":{},"stats":{"files":0,"additions":0,"deletions":0,"changed_lines":0,"areas":[]},
+        "files":[],"findings":[],"llm_status":"disabled"}"#;
+    let report: Report = serde_json::from_str(old).expect("old report deserializes");
+    assert_eq!(report.run.mode, pr_preflight::model::Mode::Comment);
+    assert_eq!(
+        report.run.llm_provider,
+        pr_preflight::model::LlmProviderKind::None
+    );
+    let json = report::to_json(&report).expect("json");
+    assert!(json.contains("\"mode\": \"comment\""), "{json}");
+    assert!(json.contains("\"llm_provider\": \"none\""), "{json}");
 }

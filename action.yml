@@ -26,6 +26,10 @@ inputs:
     description: Optional path to .pr-preflight.yml
     required: false
     default: ""
+  mode:
+    description: "comment writes the summary comment and labels; shadow only produces the report (step summary and artefacts), with no GitHub writes"
+    required: false
+    default: "comment"
 
 runs:
   using: composite
@@ -53,6 +57,7 @@ runs:
         PREFLIGHT_LLM_MODEL: ${{ inputs.llm-model }}
         PREFLIGHT_LLM_BASE_URL: ${{ inputs.llm-base-url }}
         CONFIG_PATH: ${{ inputs.config }}
+        MODE: ${{ inputs.mode }}
         PR_NUMBER: ${{ github.event.pull_request.number }}
         PR_TITLE: ${{ github.event.pull_request.title }}
         PR_BODY: ${{ github.event.pull_request.body }}
@@ -77,6 +82,7 @@ runs:
           --github-repo "${GITHUB_REPOSITORY#*/}"
           --post-comment
           --apply-labels
+          --mode "${MODE}"
         )
         if [ -n "${CONFIG_PATH}" ]; then
           args+=(--config "${CONFIG_PATH}")

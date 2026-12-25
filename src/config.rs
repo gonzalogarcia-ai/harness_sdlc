@@ -1,4 +1,4 @@
-use crate::model::{Area, Severity};
+use crate::model::{Area, Mode, Severity};
 use anyhow::{anyhow, Context, Result};
 use globset::{GlobBuilder, GlobMatcher};
 use serde::Deserialize;
@@ -142,6 +142,9 @@ pub struct Config {
     pub llm: LlmConfig,
     pub labels: LabelsConfig,
     pub reviewers: ReviewersConfig,
+    /// `comment` (default) writes the summary comment and labels; `shadow`
+    /// produces the report only. See docs/shadow-mode.md.
+    pub mode: Mode,
 }
 
 impl Default for Config {
@@ -173,6 +176,7 @@ impl Default for Config {
             llm: LlmConfig::default(),
             labels: LabelsConfig::default(),
             reviewers: ReviewersConfig::default(),
+            mode: Mode::default(),
         }
     }
 }
