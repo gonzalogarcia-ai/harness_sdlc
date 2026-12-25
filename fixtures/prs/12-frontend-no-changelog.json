@@ -1,0 +1,32 @@
+{
+  "confirmed_rule_ids": [
+    "PF102"
+  ],
+  "expected_rule_ids": [
+    "PF102"
+  ],
+  "files": [
+    {
+      "additions": 32,
+      "deletions": 0,
+      "path": "web/components/Banner.tsx",
+      "status": "added"
+    },
+    {
+      "additions": 18,
+      "deletions": 0,
+      "path": "web/components/Banner.test.tsx",
+      "status": "added"
+    }
+  ],
+  "name": "frontend-no-changelog",
+  "notes": "Isolates PF102 on a frontend change; PF101 does not require docs for frontend by default.",
+  "patches": {
+    "web/components/Banner.tsx": "@@ -0,0 +1,3 @@\n+export const Banner = () => null;\n"
+  },
+  "pr": {
+    "body": "Component with test, but no changelog entry; only PF102 should fire.",
+    "title": "Add announcement banner"
+  },
+  "utility_score": 3.0
+}

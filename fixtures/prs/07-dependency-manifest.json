@@ -1,0 +1,32 @@
+{
+  "confirmed_rule_ids": [
+    "PF402"
+  ],
+  "expected_rule_ids": [
+    "PF402"
+  ],
+  "files": [
+    {
+      "additions": 2,
+      "deletions": 1,
+      "path": "web/package.json",
+      "status": "modified"
+    },
+    {
+      "additions": 2,
+      "deletions": 0,
+      "path": "CHANGELOG.md",
+      "status": "modified"
+    }
+  ],
+  "name": "dependency-manifest",
+  "notes": "Isolates PF402. Frontend area does not require docs, so PF101 stays silent.",
+  "patches": {
+    "web/package.json": "@@ -10,3 +10,4 @@\n     \"react\": \"^19.0.0\",\n+    \"date-fns\": \"^4.1.0\",\n"
+  },
+  "pr": {
+    "body": "New frontend dependency, changelog included; only the manifest note should fire.",
+    "title": "Add date-fns for relative timestamps"
+  },
+  "utility_score": 3.0
+}

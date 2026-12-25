@@ -113,6 +113,10 @@ pub struct EvalArgs {
     /// Replay each fixture's canned context pack through validation.
     #[arg(long)]
     pub mock_llm: bool,
+    /// Only validate the fixture set (schema and annotations), without
+    /// running the rules. Exits non-zero if any fixture is invalid.
+    #[arg(long)]
+    pub check: bool,
     #[arg(long)]
     pub config: Option<PathBuf>,
 }
@@ -136,6 +140,18 @@ pub fn run(cli: Cli) -> Result<()> {
             }
         },
         Command::Eval(args) => {
+            if args.check {
+                let report = eval::check_fixtures(&args.path)?;
+                print!("{}", eval::render_check_report(&report));
+                if !report.is_valid() {
+                    return Err(anyhow!(
+                        "{} error(s) in fixture set {}",
+                        report.error_count(),
+                        args.path.display()
+                    ));
+                }
+                return Ok(());
+            }
             let config = match &args.config {
                 Some(path) => Config::load_strict(path)?,
                 None => Config::default(),

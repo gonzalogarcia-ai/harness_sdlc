@@ -1,0 +1,44 @@
+{
+  "confirmed_rule_ids": [
+    "PF001"
+  ],
+  "expected_rule_ids": [
+    "PF001"
+  ],
+  "files": [
+    {
+      "additions": 420,
+      "deletions": 60,
+      "path": "src/billing/engine.py",
+      "status": "modified"
+    },
+    {
+      "additions": 80,
+      "deletions": 5,
+      "path": "tests/test_engine.py",
+      "status": "modified"
+    },
+    {
+      "additions": 25,
+      "deletions": 3,
+      "path": "docs/billing.md",
+      "status": "modified"
+    },
+    {
+      "additions": 4,
+      "deletions": 0,
+      "path": "CHANGELOG.md",
+      "status": "modified"
+    }
+  ],
+  "name": "large-pr",
+  "notes": "Isolates PF001: 597 changed lines over the 400 threshold, everything else in order.",
+  "patches": {
+    "src/billing/engine.py": "@@ -1,3 +1,4 @@\n+class BillingEngine:\n"
+  },
+  "pr": {
+    "body": "One big change; tests, docs and changelog included so only size should fire.",
+    "title": "Rewrite the billing engine"
+  },
+  "utility_score": 3.0
+}

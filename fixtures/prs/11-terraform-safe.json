@@ -1,0 +1,41 @@
+{
+  "confirmed_rule_ids": [],
+  "expected_rule_ids": [],
+  "files": [
+    {
+      "additions": 16,
+      "deletions": 6,
+      "path": "terraform/storage.tf",
+      "status": "modified"
+    },
+    {
+      "additions": 5,
+      "deletions": 5,
+      "path": "terraform/network.tf",
+      "status": "modified"
+    },
+    {
+      "additions": 6,
+      "deletions": 1,
+      "path": "docs/infrastructure.md",
+      "status": "modified"
+    },
+    {
+      "additions": 2,
+      "deletions": 0,
+      "path": "CHANGELOG.md",
+      "status": "modified"
+    }
+  ],
+  "name": "terraform-safe",
+  "notes": "Silent case for PF301/PF302/PF303; the removed 0.0.0.0/0 line must not fire PF302.",
+  "patches": {
+    "terraform/network.tf": "@@ -1,3 +1,3 @@\n-  cidr_blocks = [\"0.0.0.0/0\"]\n+  cidr_blocks = [\"10.0.0.0/16\"]\n",
+    "terraform/storage.tf": "@@ -1,3 +1,5 @@\n+  acl = \"private\"\n+  actions = [\"s3:GetObject\"]\n+  resources = [\"arn:aws:s3:::example-bucket/*\"]\n"
+  },
+  "pr": {
+    "body": "Least-privilege Terraform with docs and changelog; nothing should fire.",
+    "title": "Scope bucket policy and restrict ingress to the VPC"
+  },
+  "utility_score": 4.0
+}

@@ -5,6 +5,10 @@
 # Local configuration and secrets
 .env
 .env.*
+!.env.example
+
+# Real-PR evaluation fixtures: anonymized, but never committed
+fixtures/private/
 
 # Editors and operating systems
 .idea/

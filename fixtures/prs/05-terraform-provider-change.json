@@ -1,0 +1,38 @@
+{
+  "confirmed_rule_ids": [
+    "PF303"
+  ],
+  "expected_rule_ids": [
+    "PF303"
+  ],
+  "files": [
+    {
+      "additions": 6,
+      "deletions": 6,
+      "path": "terraform/versions.tf",
+      "status": "modified"
+    },
+    {
+      "additions": 10,
+      "deletions": 2,
+      "path": "docs/infrastructure.md",
+      "status": "modified"
+    },
+    {
+      "additions": 2,
+      "deletions": 0,
+      "path": "CHANGELOG.md",
+      "status": "modified"
+    }
+  ],
+  "name": "terraform-provider-change",
+  "notes": "Isolates PF303. Note the removed version lines must not double-count; only added lines are scanned.",
+  "patches": {
+    "terraform/versions.tf": "@@ -1,6 +1,6 @@\n terraform {\n-  required_version = \">= 1.5\"\n+  required_version = \">= 1.9\"\n   required_providers {\n     aws = {\n-      version = \"~> 4.0\"\n+      version = \"~> 5.0\"\n     }\n   }\n }\n"
+  },
+  "pr": {
+    "body": "Provider bump with docs and changelog; only the version-change warning should fire.",
+    "title": "Upgrade AWS provider to 5.x"
+  },
+  "utility_score": 3.5
+}

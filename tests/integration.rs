@@ -180,11 +180,38 @@ fn markdown_report_has_marker_and_checks() {
 fn eval_fixtures_match_expectations() {
     let summary =
         eval::run(Path::new("fixtures/prs"), &Config::default(), true).expect("eval runs");
-    assert_eq!(summary.fixtures, 3);
+    assert_eq!(summary.fixtures, 12);
     assert!(summary.mean_precision > 0.99, "{summary:?}");
     assert!(summary.mean_recall > 0.99, "{summary:?}");
     // The terraform fixture deliberately cites one invented file.
     assert_eq!(summary.total_invalid_citations, 1);
+    // Every known rule fires in at least one fixture, with no false alarms.
+    assert_eq!(summary.rule_metrics.len(), 11);
+    for metrics in &summary.rule_metrics {
+        assert!(
+            metrics.true_positives >= 1,
+            "{} never fires in the fixture set",
+            metrics.rule_id
+        );
+        assert_eq!(metrics.false_positives, 0, "{metrics:?}");
+        assert_eq!(metrics.false_negatives, 0, "{metrics:?}");
+        assert_eq!(metrics.precision, Some(1.0), "{metrics:?}");
+        assert_eq!(metrics.recall, Some(1.0), "{metrics:?}");
+    }
+    // Several fixtures are clean cases expecting silence.
+    let silent = summary
+        .results
+        .iter()
+        .filter(|result| result.expected.is_empty() && result.actual.is_empty())
+        .count();
+    assert!(silent >= 4, "only {silent} silent fixtures");
+}
+
+#[test]
+fn eval_fixture_set_passes_validation() {
+    let report = eval::check_fixtures(Path::new("fixtures/prs")).expect("check runs");
+    assert!(report.is_valid(), "{}", eval::render_check_report(&report));
+    assert_eq!(report.files.len(), 12);
 }
 
 fn git(dir: &Path, args: &[&str]) {

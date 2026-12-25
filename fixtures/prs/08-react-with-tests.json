@@ -1,0 +1,34 @@
+{
+  "confirmed_rule_ids": [],
+  "expected_rule_ids": [],
+  "files": [
+    {
+      "additions": 14,
+      "deletions": 4,
+      "path": "web/components/PriceTag.tsx",
+      "status": "modified"
+    },
+    {
+      "additions": 20,
+      "deletions": 2,
+      "path": "web/components/PriceTag.test.tsx",
+      "status": "modified"
+    },
+    {
+      "additions": 2,
+      "deletions": 0,
+      "path": "CHANGELOG.md",
+      "status": "modified"
+    }
+  ],
+  "name": "react-with-tests",
+  "notes": "Silent case for PF202 (associated test present) and PF102 (changelog present).",
+  "patches": {
+    "web/components/PriceTag.tsx": "@@ -1,3 +1,4 @@\n+export const DiscountBadge = () => null;\n"
+  },
+  "pr": {
+    "body": "Component change with its test and a changelog entry; nothing should fire.",
+    "title": "Show discount badge on price tag"
+  },
+  "utility_score": 4.0
+}

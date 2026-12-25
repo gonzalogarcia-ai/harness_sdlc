@@ -1,0 +1,28 @@
+{
+  "confirmed_rule_ids": [],
+  "expected_rule_ids": [],
+  "files": [
+    {
+      "additions": 90,
+      "deletions": 0,
+      "path": "docs/runbook.md",
+      "status": "added"
+    },
+    {
+      "additions": 4,
+      "deletions": 1,
+      "path": "README.md",
+      "status": "modified"
+    }
+  ],
+  "name": "docs-only",
+  "notes": "Silent case: no code area touched, so PF101/PF102 must not fire on docs themselves.",
+  "patches": {
+    "docs/runbook.md": "@@ -0,0 +1,3 @@\n+# Deployment runbook\n"
+  },
+  "pr": {
+    "body": "Documentation only; nothing should fire.",
+    "title": "Document the deployment runbook"
+  },
+  "utility_score": 3.5
+}
