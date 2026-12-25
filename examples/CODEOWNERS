@@ -1,0 +1,21 @@
+# Example CODEOWNERS for PR Preflight reviewer suggestions.
+# Place it at the repository root, in .github/, or in docs/.
+# The last pattern matching a file decides its owners.
+
+# Default owner for everything not matched below.
+* @alice
+
+# Backend and frontend code.
+src/ @bob @org/backend
+web/ @carol @org/frontend
+
+# Infrastructure needs the infra team.
+terraform/ @org/infra
+**/*.tf @org/infra
+
+# Documentation, wherever it lives.
+*.md @org/writers
+/docs/ @org/writers
+
+# Generated code has no owner: clears the rules above.
+src/generated/

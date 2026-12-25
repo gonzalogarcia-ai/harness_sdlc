@@ -164,6 +164,7 @@ fn markdown_report_has_marker_and_checks() {
         stats: DiffStats::from_files(&analysis.files),
         files: analysis.files.clone(),
         findings,
+        suggested_reviewers: Vec::new(),
         context_pack: None,
         llm_status: "disabled".into(),
         warnings: Vec::new(),
@@ -243,4 +244,85 @@ fn diff_analysis_handles_renames_binaries_and_spaces() {
     let patches = git::patches(root, &base_sha, "feature", &files);
     assert!(patches.contains_key("src/new name.py"));
     assert!(!patches.contains_key("logo.bin"));
+}
+
+#[test]
+fn suggested_reviewers_flow_from_codeowners_to_report() {
+    use pr_preflight::reviewers::{suggest, Codeowners};
+
+    // CODEOWNERS in .github/, the middle GitHub location.
+    let dir = tempfile::tempdir().expect("tempdir");
+    let root = dir.path();
+    std::fs::create_dir_all(root.join(".github")).unwrap();
+    std::fs::write(
+        root.join(".github/CODEOWNERS"),
+        "* @alice\nsrc/ @bob\nterraform/ @org/infra\n",
+    )
+    .unwrap();
+    let codeowners = Codeowners::load(root)
+        .expect("load")
+        .expect("CODEOWNERS present");
+
+    let mut config = Config::default();
+    config.reviewers.exclude = vec!["@bob".to_string()];
+    let files = vec![
+        file("src/main.rs", 3, 1),
+        file("terraform/main.tf", 2, 0),
+        file("README.md", 1, 0),
+    ];
+    // bob excluded by config, alice is the author: only the infra team.
+    let suggestions = suggest(
+        &codeowners,
+        &files,
+        config.reviewers.max,
+        &config.reviewers.exclude,
+        Some("alice"),
+    );
+    assert_eq!(suggestions.len(), 1);
+    assert_eq!(suggestions[0].owner, "@org/infra");
+    assert_eq!(suggestions[0].files, ["terraform/main.tf"]);
+
+    let analysis = input(files, BTreeMap::new());
+    let report = Report {
+        schema_version: 1,
+        generated_at_unix: 0,
+        diff_fingerprint: "abc".into(),
+        pr: analysis.pr.clone(),
+        stats: DiffStats::from_files(&analysis.files),
+        files: analysis.files.clone(),
+        findings: Vec::new(),
+        suggested_reviewers: suggestions,
+        context_pack: None,
+        llm_status: "disabled".into(),
+        warnings: Vec::new(),
+    };
+    let markdown = report::to_markdown(&report);
+    assert!(markdown.contains("### Suggested reviewers"), "{markdown}");
+    assert!(markdown.contains("@org/infra"), "{markdown}");
+    let json = report::to_json(&report).expect("json");
+    assert!(json.contains("\"suggested_reviewers\""), "{json}");
+    assert!(json.contains("\"@org/infra\""), "{json}");
+
+    // No suggestions: section omitted, JSON field still present and empty.
+    let empty = Report {
+        suggested_reviewers: Vec::new(),
+        ..report
+    };
+    assert!(!report::to_markdown(&empty).contains("Suggested reviewers"));
+    assert!(report::to_json(&empty)
+        .expect("json")
+        .contains("\"suggested_reviewers\": []"));
+}
+
+#[test]
+fn reviewers_config_is_validated() {
+    let mut config = Config::default();
+    assert!(config.validate().is_ok());
+    config.reviewers.max = 0;
+    assert!(config.validate().is_err());
+    config.reviewers.max = 3;
+    config.reviewers.exclude = vec!["not an owner".to_string()];
+    assert!(config.validate().is_err());
+    config.reviewers.exclude = vec!["@org/team".to_string(), "bare-user".to_string()];
+    assert!(config.validate().is_ok());
 }

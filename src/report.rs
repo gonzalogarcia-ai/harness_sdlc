@@ -164,6 +164,32 @@ pub fn to_markdown(report: &Report) -> String {
     }
     out.push('\n');
 
+    if !report.suggested_reviewers.is_empty() {
+        out.push_str("### Suggested reviewers\n\n");
+        out.push_str("Según `CODEOWNERS` (sugerencia, sin asignar):\n\n");
+        for reviewer in &report.suggested_reviewers {
+            let shown: Vec<String> = reviewer
+                .files
+                .iter()
+                .take(5)
+                .map(|path| format!("`{path}`"))
+                .collect();
+            let mut line = format!(
+                "- {} — {} archivo{}: {}",
+                escape(&reviewer.owner),
+                reviewer.files.len(),
+                if reviewer.files.len() == 1 { "" } else { "s" },
+                shown.join(", ")
+            );
+            if reviewer.files.len() > shown.len() {
+                line.push_str(&format!(" y {} más", reviewer.files.len() - shown.len()));
+            }
+            out.push_str(&line);
+            out.push('\n');
+        }
+        out.push('\n');
+    }
+
     let questions: Vec<String> = report
         .context_pack
         .as_ref()

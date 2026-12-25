@@ -109,6 +109,28 @@ impl Default for LabelsConfig {
     }
 }
 
+/// Suggested reviewers from `CODEOWNERS` (spec 001). Suggestion only:
+/// nothing is ever requested or assigned on GitHub.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct ReviewersConfig {
+    pub enabled: bool,
+    /// Maximum number of reviewers suggested.
+    pub max: usize,
+    /// Owners never suggested (`@user`, `@org/team` or email).
+    pub exclude: Vec<String>,
+}
+
+impl Default for ReviewersConfig {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            max: 3,
+            exclude: Vec::new(),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Config {
@@ -119,6 +141,7 @@ pub struct Config {
     pub docs: DocsConfig,
     pub llm: LlmConfig,
     pub labels: LabelsConfig,
+    pub reviewers: ReviewersConfig,
 }
 
 impl Default for Config {
@@ -149,6 +172,7 @@ impl Default for Config {
             docs: DocsConfig::default(),
             llm: LlmConfig::default(),
             labels: LabelsConfig::default(),
+            reviewers: ReviewersConfig::default(),
         }
     }
 }
@@ -241,6 +265,21 @@ impl Config {
             if Area::from_name(area).is_none() {
                 return Err(anyhow!(
                     "unknown area {area} in docs.require_for (accepted: backend, frontend, infra, docs, tests, other)"
+                ));
+            }
+        }
+        if self.reviewers.max == 0 {
+            return Err(anyhow!(
+                "reviewers.max must be at least 1 (use reviewers.enabled: false to turn suggestions off)"
+            ));
+        }
+        for owner in &self.reviewers.exclude {
+            // Bare usernames/teams are accepted too; matching ignores `@`.
+            if !crate::reviewers::is_valid_owner(owner.trim())
+                && !crate::reviewers::is_valid_owner(&format!("@{}", owner.trim()))
+            {
+                return Err(anyhow!(
+                    "invalid owner {owner:?} in reviewers.exclude (expected @user, @org/team or an email)"
                 ));
             }
         }

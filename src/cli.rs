@@ -5,6 +5,7 @@ use crate::github::GitHubClient;
 use crate::llm::{generate_context_pack, http::HttpLlmClient};
 use crate::model::{AnalysisInput, DiffStats, PrMetadata, Report};
 use crate::report;
+use crate::reviewers;
 use crate::rules;
 use anyhow::{anyhow, Context, Result};
 use clap::{Args, Parser, Subcommand, ValueEnum};
@@ -203,6 +204,28 @@ fn analyze(args: &AnalyzeArgs) -> Result<()> {
     };
     let findings = rules::run(&input, &config);
 
+    // Suggested reviewers from CODEOWNERS (spec 001): read-only, and a
+    // broken/unreadable file degrades to a warning, never a failed run.
+    let mut warnings = loaded.warnings;
+    let suggested_reviewers = if config.reviewers.enabled {
+        match reviewers::Codeowners::load(&args.repo) {
+            Ok(Some(codeowners)) => reviewers::suggest(
+                &codeowners,
+                &input.files,
+                config.reviewers.max,
+                &config.reviewers.exclude,
+                input.pr.author.as_deref(),
+            ),
+            Ok(None) => Vec::new(),
+            Err(err) => {
+                warnings.push(format!("Could not read CODEOWNERS: {err:#}"));
+                Vec::new()
+            }
+        }
+    } else {
+        Vec::new()
+    };
+
     let (context_pack, llm_status) = if config.llm.enabled {
         match llm_context_pack(&input, &findings, &config) {
             Ok(pack) => (Some(pack), "context pack generated".to_string()),
@@ -226,9 +249,10 @@ fn analyze(args: &AnalyzeArgs) -> Result<()> {
         stats: DiffStats::from_files(&input.files),
         files: input.files.clone(),
         findings,
+        suggested_reviewers,
         context_pack,
         llm_status,
-        warnings: loaded.warnings,
+        warnings,
     };
 
     let markdown = report::to_markdown(&report);

@@ -29,3 +29,9 @@ llm:
 
 labels:
   enabled: true
+
+reviewers:
+  enabled: true
+  max: 3
+  exclude:
+    - "@dependabot"

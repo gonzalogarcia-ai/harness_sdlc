@@ -6,4 +6,5 @@ pub mod github;
 pub mod llm;
 pub mod model;
 pub mod report;
+pub mod reviewers;
 pub mod rules;

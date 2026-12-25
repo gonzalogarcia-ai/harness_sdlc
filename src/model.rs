@@ -221,6 +221,15 @@ pub struct ContextPack {
     pub confidence: Confidence,
 }
 
+/// A reviewer suggested from `CODEOWNERS` (spec 001), with the changed
+/// paths they own. Suggestion only: never auto-requested.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SuggestedReviewer {
+    pub owner: String,
+    #[serde(default)]
+    pub files: Vec<String>,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Report {
     pub schema_version: u32,
@@ -230,6 +239,10 @@ pub struct Report {
     pub stats: DiffStats,
     pub files: Vec<ChangedFile>,
     pub findings: Vec<Finding>,
+    /// Always serialized (possibly empty) so JSON consumers get a stable
+    /// field; `default` keeps older JSON reports parseable.
+    #[serde(default)]
+    pub suggested_reviewers: Vec<SuggestedReviewer>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub context_pack: Option<ContextPack>,
     pub llm_status: String,
